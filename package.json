@@ -1,0 +1,13 @@
+{
+  "name": "erp-consart-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "erp.consart.com.br/<empresa> → serviço Cloud Run de cada cliente",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}
