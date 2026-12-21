@@ -3,4 +3,6 @@
 # Linha "*" = destino do que não tem prefixo (app desktop, PDV, links antigos, /prodnex, /consart...).
 sodiminas  = erp-infinity-00002
 bh3supplys = erp-infinity-00000
+# Demo do ERP Infinity para leads (repo ERP-INFINITY-DEMO, APP_BASE_PATH=/demo-infinity)
+demo-infinity = erp-demo
 *          = erp-infinity-00000

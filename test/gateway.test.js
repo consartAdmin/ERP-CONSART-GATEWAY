@@ -106,3 +106,13 @@ test("ROTAS inválida falha cedo", () => {
   assert.throws(() => parseRotas("a b=https://x"));
   assert.throws(() => parseRotas("a=ftp://x"));
 });
+
+test("rotas.txt: demo-infinity (demo para leads) vai para o erp-demo", () => {
+  const rotas = parseRotas("sodiminas=https://a.run.app, demo-infinity=https://erp-demo.run.app");
+  const d = escolherDestino({ url: "/demo-infinity/public/login/login.html", host: "erp.consart.com.br" }, rotas, null);
+  assert.equal(d.prefix, "/demo-infinity");
+  assert.equal(d.target.host, "erp-demo.run.app");
+  const viaRef = escolherDestino({ url: "/api/login", host: "erp.consart.com.br",
+    referer: "https://erp.consart.com.br/demo-infinity/public/home/home.html" }, rotas, null);
+  assert.equal(viaRef.prefix, "/demo-infinity");
+});
