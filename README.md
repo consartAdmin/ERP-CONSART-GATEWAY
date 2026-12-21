@@ -6,6 +6,7 @@ Serviço pequeno que atende **erp.consart.com.br** e distribui por caminho:
 |---|---|
 | erp.consart.com.br/sodiminas | erp-infinity-00002 |
 | erp.consart.com.br/bh3supplys | erp-infinity-00000 |
+| erp.consart.com.br/demo-infinity | erp-demo (ERP Infinity Demo) |
 | qualquer outro caminho (app desktop, PDV, links antigos, /prodnex, /consart, /logistica-demo) | erp-infinity-00000 |
 
 Assim nenhum cliente depende do ERP de outro, e um cliente novo não precisa de DNS: é só uma linha em `rotas.txt`.
@@ -24,6 +25,13 @@ Assim nenhum cliente depende do ERP de outro, e um cliente novo não precisa de 
 3. `.\deploy.ps1`
 
 ## Deploy
+
+**Pelo GitHub (sem PC):** todo merge na `main` que mexe em `rotas.txt`, `server.js`, `Dockerfile` ou
+`package.json` publica sozinho (*Actions → Deploy gateway*; também dá para rodar à mão em *Run workflow*).
+Usa o mesmo login do Google Cloud dos outros repositórios: variável `GCP_WIF_PROVIDER` (e, se quiser,
+`GCP_SA_EMAIL`) ou o secret `GCP_SA_KEY`, em *Settings → Secrets and variables → Actions* deste repositório.
+
+**Pelo PC:**
 
 ```powershell
 $env:CLOUDSDK_CONFIG = "$env:USERPROFILE\gcloud-00002"   # se a config padrão estiver travada

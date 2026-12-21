@@ -1,0 +1,93 @@
+# Publica o gateway no Cloud Run (o mesmo que o deploy.ps1 faz no PC).
+#
+# Configuração única (Settings > Secrets and variables > Actions), igual aos repositórios do ERP:
+#   Variable GCP_WIF_PROVIDER  provider do Workload Identity (login sem chave)
+#   Variable GCP_SA_EMAIL      service account do deploy (opcional; padrão abaixo)
+#   Secret   GCP_SA_KEY        alternativa ao Workload Identity: JSON da chave
+name: Deploy gateway
+
+on:
+  push:
+    branches: [main]
+    paths: [rotas.txt, server.js, Dockerfile, package.json, .github/workflows/deploy.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-gateway
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT: erp-infinity-0-to-9
+  REGION: us-central1
+  SERVICE: erp-consart-gateway
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Testes
+        run: npm test
+
+      - name: Autenticar no Google Cloud (sem chave)
+        if: ${{ vars.GCP_WIF_PROVIDER != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL || 'github-deploy@erp-infinity-0-to-9.iam.gserviceaccount.com' }}
+
+      - name: Autenticar no Google Cloud (chave JSON)
+        if: ${{ vars.GCP_WIF_PROVIDER == '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Montar as rotas (rotas.txt → URLs .run.app)
+        run: |
+          set -euo pipefail
+          rotas=""
+          padrao=""
+          while IFS= read -r linha || [ -n "$linha" ]; do
+            l="$(printf '%s' "${linha%%#*}" | tr -d '\r' | xargs)"
+            [ -z "$l" ] && continue
+            case "$l" in *=*) ;; *) echo "::error::Linha inválida em rotas.txt: $linha"; exit 1 ;; esac
+            empresa="$(printf '%s' "${l%%=*}" | xargs | tr '[:upper:]' '[:lower:]')"
+            servico="$(printf '%s' "${l#*=}" | xargs)"
+            url="$(gcloud run services describe "$servico" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
+            if [ -z "$url" ]; then echo "::error::Serviço Cloud Run não encontrado: $servico"; exit 1; fi
+            if [ "$empresa" = "*" ]; then padrao="$url"; else rotas="${rotas:+$rotas,}$empresa=$url"; fi
+            echo "  /$empresa → $servico ($url)"
+          done < rotas.txt
+          if [ -z "$rotas" ]; then echo "::error::rotas.txt sem nenhuma empresa."; exit 1; fi
+          echo "ROTAS=$rotas" >> "$GITHUB_ENV"
+          echo "PADRAO=$padrao" >> "$GITHUB_ENV"
+
+      - name: Publicar
+        run: |
+          set -euo pipefail
+          # "^@^" troca o separador do --set-env-vars (ROTAS tem vírgulas)
+          gcloud run deploy "$SERVICE" \
+            --project "$PROJECT" --region "$REGION" \
+            --source . \
+            --allow-unauthenticated \
+            --memory 256Mi --cpu 1 \
+            --min-instances 0 --max-instances 10 \
+            --concurrency 250 \
+            --timeout 3600 \
+            --set-env-vars "^@^ROTAS=${ROTAS}@PADRAO=${PADRAO}" \
+            --quiet
+          gw="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
+          echo "Publicado: $gw"
+          curl -fsS "$gw/_gateway/health"
