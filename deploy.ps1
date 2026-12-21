@@ -54,6 +54,12 @@ if (-not $Sim) {
 
 # "^@^" troca o separador do --set-env-vars (ROTAS tem vírgulas)
 $envVars = "^@^ROTAS=$($rotas -join ',')@PADRAO=$padrao"
+# Caminhos do painel da API da Consart (aba Gateway): $env:GATEWAY_TOKEN = "gw_..." antes de rodar
+if ($env:GATEWAY_TOKEN) {
+  $envVars += "@CONSART_API_URL=https://api.producao.consart.com.br@GATEWAY_TOKEN=$($env:GATEWAY_TOKEN)"
+} else {
+  Write-Host "Sem `$env:GATEWAY_TOKEN: o gateway usa só o rotas.txt (os caminhos do painel ficam de fora)." -ForegroundColor Yellow
+}
 
 & gcloud run deploy $Service `
   --project $Project --region $Region `

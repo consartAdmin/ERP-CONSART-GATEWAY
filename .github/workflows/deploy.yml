@@ -4,6 +4,8 @@
 #   Variable GCP_WIF_PROVIDER  provider do Workload Identity (login sem chave)
 #   Variable GCP_SA_EMAIL      service account do deploy (opcional; padrão abaixo)
 #   Secret   GCP_SA_KEY        alternativa ao Workload Identity: JSON da chave
+#   Secret   GATEWAY_TOKEN     token gerado no painel da API da Consart (Gateway). Com ele, o gateway lê os
+#                              caminhos do painel a cada minuto. Sem ele, só vale o rotas.txt.
 name: Deploy gateway
 
 on:
@@ -24,6 +26,7 @@ env:
   PROJECT: erp-infinity-0-to-9
   REGION: us-central1
   SERVICE: erp-consart-gateway
+  CONSART_API_URL: https://api.producao.consart.com.br
 
 jobs:
   deploy:
@@ -75,9 +78,18 @@ jobs:
           echo "PADRAO=$padrao" >> "$GITHUB_ENV"
 
       - name: Publicar
+        env:
+          GATEWAY_TOKEN: ${{ secrets.GATEWAY_TOKEN }}
         run: |
           set -euo pipefail
           # "^@^" troca o separador do --set-env-vars (ROTAS tem vírgulas)
+          vars="^@^ROTAS=${ROTAS}@PADRAO=${PADRAO}"
+          if [ -n "${GATEWAY_TOKEN:-}" ]; then
+            vars="${vars}@CONSART_API_URL=${CONSART_API_URL}@GATEWAY_TOKEN=${GATEWAY_TOKEN}"
+            echo "Caminhos também vêm do painel da API da Consart."
+          else
+            echo "::warning::Sem o secret GATEWAY_TOKEN: o gateway usa só o rotas.txt."
+          fi
           gcloud run deploy "$SERVICE" \
             --project "$PROJECT" --region "$REGION" \
             --source . \
@@ -86,7 +98,7 @@ jobs:
             --min-instances 0 --max-instances 10 \
             --concurrency 250 \
             --timeout 3600 \
-            --set-env-vars "^@^ROTAS=${ROTAS}@PADRAO=${PADRAO}" \
+            --set-env-vars "$vars" \
             --quiet
           gw="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
           echo "Publicado: $gw"
