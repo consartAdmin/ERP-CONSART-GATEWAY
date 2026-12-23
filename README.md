@@ -6,6 +6,7 @@ Serviço pequeno que atende **erp.consart.com.br** e distribui por caminho:
 |---|---|
 | erp.consart.com.br/sodiminas | erp-infinity-00002 |
 | erp.consart.com.br/bh3supplys | erp-infinity-00000 |
+| erp.consart.com.br/wrdistribuidora | erp-infinity-00003 |
 | erp.consart.com.br/demo-infinity | erp-demo (ERP Infinity Demo) |
 | qualquer outro caminho (app desktop, PDV, links antigos, /prodnex, /consart, /logistica-demo) | erp-infinity-00000 |
 
