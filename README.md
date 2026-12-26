@@ -12,6 +12,15 @@ Serviço pequeno que atende **erp.consart.com.br** e distribui por caminho:
 
 Assim nenhum cliente depende do ERP de outro, e um cliente novo não precisa de DNS: é só uma linha em `rotas.txt`.
 
+## Caminhos pelo painel da API da Consart
+
+Os caminhos também podem ser editados no painel da API da Consart (**🌐 Gateway**). A cada minuto o
+gateway lê `GET /v1/gateway/config` com o token do gateway (gerado no mesmo painel, secret
+`GATEWAY_TOKEN` deste repositório). Se a API não responder, ou a lista do painel estiver vazia, o
+gateway segue com a última lista que funcionou; ao subir, começa pelo `rotas.txt`. O caminho novo vale
+em até 1 minuto, sem deploy. O serviço do cliente continua precisando de `APP_BASE_PATH=/<caminho>`.
+`GET /_gateway/health` mostra de onde vieram os caminhos (`origem`: `env` ou `api`).
+
 ## Como funciona
 
 - `/<empresa>/...` vai para o serviço da empresa **com o caminho intacto**. O serviço tira o prefixo sozinho com a variável `APP_BASE_PATH=/<empresa>` (middleware `basePath.js`), que também separa o login de cada empresa no navegador.
