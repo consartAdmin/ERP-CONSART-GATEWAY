@@ -10,6 +10,7 @@ Serviço pequeno que atende **erp.consart.com.br** e distribui por caminho:
 | erp.consart.com.br/demo-infinity | erp-demo (ERP Infinity Demo) |
 | erp.consart.com.br/llvsolucoescomerciais | erp-infinity-00001 (LLV) |
 | erp.consart.com.br/limpmax | erp-infinity-00001 (LIMPMAX, mesmo serviço da LLV) |
+| erp.consart.com.br/duratta | erp-infinity-00005 (DURATTA) |
 | qualquer outro caminho (app desktop, PDV, links antigos, /prodnex, /consart, /logistica-demo) | erp-infinity-00000 |
 
 Assim nenhum cliente depende do ERP de outro, e um cliente novo não precisa de DNS: é só uma linha em `rotas.txt`.
