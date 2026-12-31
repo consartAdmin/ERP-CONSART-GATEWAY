@@ -6,6 +6,9 @@
 // Configuração (variáveis de ambiente do serviço):
 //   ROTAS  = "sodiminas=https://erp-infinity-00002-....run.app,bh3supplys=https://erp-infinity-00000-....run.app"
 //   PADRAO = https://erp-infinity-00000-....run.app   (opcional: destino do que não tem prefixo)
+//   CONSART_API_URL + GATEWAY_TOKEN (opcionais): a cada minuto o gateway lê os caminhos editados no
+//   painel da API da Consart (aba Gateway, GET /v1/gateway/config). Se a API não responder, ou
+//   devolver a lista vazia, ele segue com a última lista que funcionou (no começo, ROTAS/PADRAO).
 //
 // Para cada requisição:
 //   1. /<empresa> ou /<empresa>/... → serviço da empresa, com o caminho intacto
@@ -76,13 +79,58 @@ export function escolherDestino({ url, host, referer }, rotas, padrao) {
   return padrao ? { prefix: null, target: padrao } : null;
 }
 
-export function criarGateway({ rotas, padrao, log = console }) {
+/**
+ * Lê os caminhos na API da Consart. Devolve null se a lista vier vazia (o gateway mantém a atual).
+ * Lança erro se a API não responder ou responder com erro.
+ */
+export async function buscarRotas({ apiUrl, token, fetchImpl = fetch, timeoutMs = 10000 }) {
+  const base = String(apiUrl).replace(/\/+$/, "");
+  const res = await fetchImpl(`${base}/v1/gateway/config`, {
+    headers: { "x-gateway-token": token, accept: "application/json" },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(`API da Consart respondeu ${res.status}`);
+  const data = await res.json();
+  const lista = Array.isArray(data?.routes) ? data.routes : [];
+  if (!lista.length) return null;
+  const rotas = parseRotas(lista.map((r) => `${r.name}=${r.target}`).join(","));
+  const padrao = parseTarget(data.defaultTarget, "defaultTarget");
+  return { rotas, padrao };
+}
+
+/**
+ * Atualiza `estado` com os caminhos da API a cada `intervalMs`. Falha ou lista vazia: mantém o estado.
+ * O destino padrão da API só vale se estiver preenchido; senão fica o PADRAO do serviço.
+ */
+export function iniciarAtualizacao({ estado, apiUrl, token, intervalMs = 60000, log = console, fetchImpl }) {
+  const atualizar = async () => {
+    try {
+      const novo = await buscarRotas({ apiUrl, token, fetchImpl });
+      if (!novo) return;
+      const mudou = JSON.stringify([...novo.rotas].map(([k, v]) => [k, v.origin])) !== JSON.stringify([...estado.rotas].map(([k, v]) => [k, v.origin]));
+      estado.rotas = novo.rotas;
+      if (novo.padrao) estado.padrao = novo.padrao;
+      estado.origem = "api";
+      estado.atualizadoEm = new Date().toISOString();
+      if (mudou) for (const [p, t] of estado.rotas) log.info?.(`[gateway] (API) ${p} → ${t.origin}`);
+    } catch (err) {
+      estado.erro = err.message;
+      log.error(`[gateway] não consegui ler os caminhos na API da Consart: ${err.message} (sigo com a última lista)`);
+    }
+  };
+  const timer = setInterval(atualizar, intervalMs);
+  timer.unref?.();
+  return { atualizar, parar: () => clearInterval(timer) };
+}
+
+export function criarGateway({ rotas, padrao, estado = { rotas, padrao, origem: "env" }, log = console }) {
   return (req, res) => {
     const url = req.url || "/";
+    const { rotas, padrao } = estado;
 
     if (url === "/_gateway/health") {
       res.writeHead(200, { "content-type": "application/json" });
-      return res.end(JSON.stringify({ ok: true, rotas: [...rotas.keys()], padrao: Boolean(padrao) }));
+      return res.end(JSON.stringify({ ok: true, rotas: [...rotas.keys()], padrao: Boolean(padrao), origem: estado.origem ?? "env", atualizadoEm: estado.atualizadoEm ?? null }));
     }
 
     const host = req.headers.host || "";
@@ -161,7 +209,16 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   for (const [p, t] of rotas) console.log(`[gateway] ${p} → ${t.origin}`);
   console.log(`[gateway] sem prefixo → ${padrao ? padrao.origin : "404"}`);
 
-  const server = http.createServer(criarGateway({ rotas, padrao }));
+  const estado = { rotas, padrao, origem: "env" };
+  const apiUrl = process.env.CONSART_API_URL;
+  const token = process.env.GATEWAY_TOKEN;
+  if (apiUrl && token) {
+    const atualizacao = iniciarAtualizacao({ estado, apiUrl, token, intervalMs: Number(process.env.ATUALIZAR_MS || 60000) });
+    atualizacao.atualizar();
+    console.log(`[gateway] caminhos também vêm da API da Consart (${apiUrl}), a cada minuto`);
+  }
+
+  const server = http.createServer(criarGateway({ estado }));
   server.requestTimeout = 0;
   server.listen(PORT, () => console.log(`[gateway] ouvindo na porta ${PORT}`));
 }
