@@ -9,7 +9,7 @@ Serviço pequeno que atende **erp.consart.com.br** e distribui por caminho:
 | erp.consart.com.br/wrdistribuidora | erp-infinity-00003 |
 | erp.consart.com.br/demo-infinity | erp-demo (ERP Infinity Demo) |
 | erp.consart.com.br/llvsolucoescomerciais | erp-infinity-00001 (LLV) |
-| erp.consart.com.br/limpmax | erp-infinity-00001 (LIMPMAX, mesmo serviço da LLV) |
+| erp.consart.com.br/limpmax | erp-infinity-00004 (LIMPMAX) |
 | erp.consart.com.br/duratta | erp-infinity-00005 (DURATTA) |
 | qualquer outro caminho (app desktop, PDV, links antigos, /prodnex, /consart, /logistica-demo) | erp-infinity-00000 |
 
